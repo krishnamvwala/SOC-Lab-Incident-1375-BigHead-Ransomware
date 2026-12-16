@@ -1,272 +1,112 @@
-## Investigation ID 1375
-Anomaly Detected in ASEP Registry
+# SOC Lab Case 1375: Suspicious registry activity and a BigHead detection
 
-**Report Title: Suspicious Registry Modification and Potential Ransomware Activity on desktop-1**
+**Original investigator:** Gatien Kamba · **Report date:** December 14, 2026  
+**Platform:** Microsoft Defender for Endpoint · **Environment:** simulated Windows endpoint  
+**Initial alert severity:** Medium · **Analyst recommendation:** High; escalate for investigation
 
-## Investigation Type: Simulated SOC Investigation – Cybersecurity Training Lab
+## 1. Summary
 
-Date of Report: December 14, 2026
+Microsoft Defender flagged unusual activity in a Windows auto-start registry location on the lab endpoint. The investigation surfaced a OneDrive startup entry, a BigHead malware detection on a file named `svchost.com`, and process activity involving a temporary executable and Azure guest components. The combination warrants containment and escalation in the simulation. Encryption, exfiltration, lateral movement and the initial access route were not established.
 
-Reported By: **Gatien Kamba**
+## 2. Alert triage and scope
 
-Investigation Platform: Microsoft Defender for Endpoint
+The lab ticket captured the initial alert. Follow the corresponding Defender case to see what the platform associated with it.
 
-Severity Level: High – Recommended Escalation
+![Ticket intake](../Ticket%20alert.png)
 
+**Figure 1. Ticket intake.** The lab ticket identifies the alert, its initial Medium severity and XDR as the source. Ticket incident 2647 and Defender case 1375 are separate identifiers for the records shown.
 
+![Defender alerts list](../asep%20registry%201.png)
 
-**1. Report Title**
+**Figure 2. Defender alerts list.** The Alerts view for case 1375 shows one alert about an auto-start registry location on the lab endpoint. It does not establish ransomware impact.
 
-Suspicious Registry Modification and Potential Ransomware Activity on desktop-1.
+![Incident graph overview](../Screenshot%202026-12-14%20163614.png)
 
-**2. Date of Report**
+**Figure 3. Incident graph overview.** Defender groups the endpoint, users, files, processes and a OneDrive-related entity. The connections guide investigation; the diagram alone does not establish causation.
 
-December 14, 2026.
+**Timeline note:** The ticket explicitly labels its activity timestamps UTC. The Defender graph shows display times without a zone in these captures. Reconcile both against the raw event export before putting them on one timeline. The evidence below is grouped by finding, not by a verified sequence of every event.
 
-**3. Reported By**
+## 3. Registry and startup finding
 
-SOC Analyst – SOC-Administrator.
+Defender recorded a change to a OneDrive startup value in the current-user registry hive. Investigate the old and new resolved paths and the file identity before concluding that an unauthorized binary was configured to persist.
 
-**4. Severity Level**
+![OneDrive startup registry entry](../process%20tree%201.png)
 
-High – Recommended Escalation
+**Figure 4. OneDrive startup registry entry.** The expanded event shows the OneDrive registry value, including the original and updated data. The entries appear to use different path representations; the screenshot does not by itself establish that the target changed or that persistence succeeded.
 
-Microsoft Defender for Endpoint initially assigned the incident Medium severity. However, the detection of a suspicious executable identified as ***RansomWin32/BigHead!MTB***, combined with registry-based persistence indicators and SYSTEM-level execution, warrants escalation to High severity or Critical depending on organizational incident response procedures.
+## 4. File and process findings
 
-**5. Summary of Findings**
+### BigHead detection
 
-Microsoft Defender for Endpoint generated an alert titled ***"Anomaly detected in ASEP registry"*** on the endpoint desktop-1.
+Use the file-creation event for process context and the artifact verdict for the malware identification. Scope the 66/68 result to the artifact shown.
 
-The investigation identified suspicious registry activity involving a ***OneDrive*** startup entry configured to execute ***OneDrive.exe*** in the background. Additional investigation revealed suspicious executable files, including svchost.com, located in the Windows directory.
+![Suspicious file creation](../Screenshot%202026-12-14%20164100.png)
 
-The ***svchost.com*** executable presented several indicators of compromise:
+**Figure 5. Suspicious file creation.** Defender attributes creation of a file named `svchost.com` to `CustomScriptHandler.exe` and shows an unknown signer and a 66/68 reputation result. The process relationship is a lead, not proof that the Azure extension was compromised.
 
-Unknown digital signature.
-VirusTotal detection ratio of ***66/68.***
-Microsoft Defender detection: ***RansomWin32/BigHead!MTB.***
-File size of approximately 40 KB.
-Last modified date of December 14, 2026.
+![BigHead signature](../Screenshot%202026-12-14%20164412.png)
 
-Another suspicious executable, ***FINDVO-1.EXE***, was identified in the Windows temporary directory and executed under the NT AUTHORITY\SYSTEM security context.
+**Figure 6. BigHead signature.** Defender labels this `svchost.com` artifact `Ransom:Win32/BigHead!MTB`; the same panel shows 66/68. This supports the malware classification of the artifact, not a conclusion that files were encrypted.
 
-Process tree analysis also identified activity involving ***WindowsAzureGuestAgent.exe*** and ***CustomScriptHandler.exe***, suggesting a possible connection to an Azure virtual machine guest agent or custom script extension.
+### Related process activity
 
-Based on the available evidence, the incident is classified as a suspected malware compromise involving potential registry-based persistence and possible ransomware activity.
+The process views show different execution contexts and file references. The lab evidence supports further investigation into the temporary file and Azure components, but does not independently establish the initial access route, authorization of the deployment, or a complete execution chain.
 
-There is currently insufficient evidence to confirm successful ransomware encryption, data exfiltration, or lateral movement.
+![Process context and OneDrive reference](../process%20tree%202.png)
 
-**6. Investigation Timeline**
+**Figure 7. Process context and OneDrive reference.** A separate process event shows `svchost.com` referencing a OneDrive updater and records high-integrity execution. Correlate by file hash rather than treating every same-named artifact as identical.
 
-**17:43:37 (UTC-5):** First suspicious activity recorded by Microsoft Defender for Endpoint.
+![SYSTEM context and temporary-file reference](../FINDVO-1.EXE.png)
 
-**17:43–17:45 (UTC-5):** Suspicious registry and executable activity observed on desktop-1.
+**Figure 8. SYSTEM context and temporary-file reference.** The expanded event identifies `svchost.com` as the process running under SYSTEM and shows a temporary file referenced in its command line. This view alone does not establish that the referenced file ran as a separate SYSTEM process.
 
-**17:45:06 (UTC-5):** Last activity associated with the alert recorded.
+![Related files and case identifiers](../Screenshot%202026-12-14%20164340.png)
 
-**17:50:51 (UTC-5):** Security incident created in Microsoft Defender for Endpoint.
+**Figure 9. Related files and case identifiers.** Defender lists the temporary executable metadata and related file entries, some with different verdicts despite having the same visible filename. The lower panel shows case 1375 and incident 2647.
 
-**During investigation:** Suspicious svchost.com executable identified with a VirusTotal detection ratio of 66/68.
+### Separate OneDrive file verdict
 
-**During investigation:** Microsoft Defender identified the executable as RansomWin32/BigHead!MTB.
+Treat the OneDrive detection as a separate artifact. Correlate by hash and path, not name alone.
 
-**During investigation:** FINDVO-1.EXE identified executing under the SYSTEM security context.
+![Separate OneDrive artifact](../Screenshot%202026-12-14%20164500.png)
 
-**During investigation:** Process tree analysis identified possible involvement of Azure Guest Agent and Custom Script Handler components.
+**Figure 10. Separate OneDrive artifact.** Defender assigns a separate Trojan verdict to the specific `OneDrive.exe` artifact shown. The 0/0 VirusTotal field has no scan count to interpret; it does not clear the Defender finding or apply to every OneDrive binary.
 
+## 5. Evidence inventory and ATT&CK mapping
 
-**7. Who, What, When, Where, Why, How?**
+![Evidence inventory](../all%20evidence.png)
 
-##***Who***
+**Figure 11. Evidence inventory.** The case inventory lists seven items: three files, three processes and one registry value. The verdicts are useful for triage, but the screenshot does not show that remediation was completed.
 
-Associated account: **SOC-Administrator**
+| Technique | Basis and limitation |
+| --- | --- |
+| T1112, Modify Registry | Defender shows a registry value update involving OneDrive. |
+| T1547.001, Registry Run Keys / Startup Folder | The startup entry supports a potential persistence finding. Successful persistence was not demonstrated. |
 
-Execution context: **NT AUTHORITY\SYSTEM**
+![ATT&CK reference matrix](../MITRE%20ATT%26CK.png)
 
-Affected endpoint: **desktop-1**
+**Figure 12. ATT&CK reference matrix.** The matrix gives context for classifying observed behavior. The Defender registry event supplies the incident evidence; the matrix itself does not confirm a technique occurred.
 
-##***What***
+## 6. Impact and recommended response
 
-Microsoft Defender detected suspicious registry activity associated with a OneDrive startup entry.
+- **Contain:** Recommend isolating the simulated endpoint, notifying incident response and preserving evidence before remediation.
+- **Investigate:** Export the raw event timeline, correlate file hashes and parent-child process records, and compare the Azure activity against authorized deployment logs. Check other endpoints for matching indicators. Verify any hashes copied from the screenshots against the underlying records; confirm SHA-256 from an approved source if required.
+- **Recover:** Use the approved response procedure for confirmed malicious files and unauthorized startup entries. Verify that containment and cleanup worked before restoring service.
+- **Status:** Escalation recommended. These screenshots do not verify completed containment or remediation, or prove encryption, data theft or movement to another endpoint.
 
-Further investigation identified:
-Suspicious executable: svchost.com
+## Appendix: Supplemental screenshots
 
-Additional executable: FINDVO-1.EXE
+<details>
+<summary>Alternate ticket view and background research</summary>
 
-Potential registry-based persistence.
+![Alternate intake view](../Screenshot%202026-12-14%20163346.png)
 
-Suspicious SYSTEM-level process execution.
+**Figure 13. Alternate intake view.** This wider capture shows the same ticket as Figure 1. It is retained for context and should not be counted as a second alert.
 
-Potential ransomware-related activity.
+![Background search only](../wrong%20file%20extension.png)
 
-##***When***
+**Figure 14. Background search only.** This is a Google AI Overview about the filename, not lab telemetry or a verified malware verdict. Use the Defender artifact details for the report’s finding.
 
-First activity: December 14, 2026, 5:43:37 PM.
+</details>
 
-Last activity: December 14, 2026, 5:45:06 PM.
-
-Incident creation: December 14, 2026, 5:50:51 PM.
-
-
-##***Where***
-
-**Affected endpoint:** desktop-1.
-
-**Relevant file locations:**
-
-C:\Windows\svchost.com 
-
-C:\Windows\Temp\3582-490\FINDVO-1.EXE 
-
-C:\Users\SOC-ADMIN1\AppData\Local\MICROS1\OneDrive\OneDrive.exe 
-
-
-**Relevant registry information:**
-
-**Registry hive:** HKEY_CURRENT_USER 
-
-**Value name:** OneDrive 
-
-**Executable:** OneDrive.exe
-
-**Argument:** /background
-
-##***Why***
-
-The exact reason for the activity has not been established.
-The registry modification may have been intended to establish persistence by allowing an executable to launch automatically during user login.
-The suspicious executable activity suggests a possible malware infection involving ransomware.
-The involvement of Azure Guest Agent and Custom Script Handler requires further investigation to determine whether the activity originated from an authorized administrative deployment or an unauthorized execution.
-
-##***How***
-
-The observed activity involved:
-Modification or creation of a Windows registry startup entry.
-Execution of a suspicious executable named svchost.com.
-Execution of FINDVO-1.EXE from the Windows temporary directory.
-Process activity involving Windows services and Azure guest agent components.
-
-The initial access mechanism and exact execution chain remain undetermined.
-
-**8. MITRE ATT&CK Techniques**
-
-***T1112*** – Modify Registry: Suspicious modification or creation of a Windows registry entry associated with the OneDrive executable.
-
-***T1547.001***– Registry Run Keys / Startup Folder: Potential persistence mechanism through a registry startup entry configured to automatically launch OneDrive.exe in the background.
-
-These techniques are based on the behaviors observed during the investigation. Additional MITRE ATT&CK techniques should only be assigned when supported by further forensic evidence.
-
-**9. Impact Assessment**
-
-Overall Risk: ***High Concern***
-
-***The incident presents several security risks:***
-
-Potential persistence: The suspicious registry activity may allow an executable to launch automatically during user login.
-Potential ransomware infection: Microsoft Defender identified svchost.com as RansomWin32/BigHead!MTB.
-Malicious executable activity: The VirusTotal detection ratio of 66/68 strongly supports treating the file as malicious.
-Privileged execution: FINDVO-1.EXE was observed executing under the SYSTEM security context.
-Potential infrastructure compromise: The involvement of Azure Guest Agent and Custom Script Handler requires validation.
-
-***Potential consequences include:***
-
-File encryption and disruption of business operations.
-
-Unauthorized system modifications.
-
-Privileged access abuse.
-
-Additional malware deployment.
-
-Potential compromise of other endpoints.
-
-
-There is insufficient evidence to confirm data exfiltration, successful encryption, or lateral movement.
-
-**10. Recommendations / Next Steps**
-
-## **Phase 1 – Containment**
-
-Isolate desktop-1 using Microsoft Defender for Endpoint.
-Confirm that network isolation is successful.
-Notify the Incident Response team.
-Identify other endpoints with matching file hashes or execution behavior.
-Preserve forensic evidence before performing destructive remediation.
-
-## **Phase 2 – Investigation**
-
-Collect SHA1 and SHA256 hashes of svchost.com and FINDVO-1.EXE.
-Review the complete process execution tree and command-line arguments.
-Investigate the OneDrive registry modification.
-Review Windows Security, PowerShell, Microsoft Defender, and Sysmon logs where available.
-Examine Azure Guest Agent and Custom Script Extension deployment logs.
-Determine the initial delivery mechanism.
-Review DNS requests, network connections, and outbound traffic.
-Search the environment for matching file hashes and other indicators of compromise.
-
-## **Phase 3 – Eradication and Recovery**
-
-Quarantine or remove confirmed malicious files using approved EDR procedures.
-Remove unauthorized persistence mechanisms.
-Reset potentially compromised credentials if compromise is established.
-Perform a full endpoint security scan.
-Reimage the endpoint if system integrity cannot be trusted.
-Restore business operations only after confirming the endpoint is clean.
-
-##**Phase 4 – Post-Incident Monitoring**
-
-Monitor for recurring registry modifications.
-Monitor suspicious executable creation in Windows TEMP directories.
-Monitor abnormal SYSTEM-level process execution.
-Search Microsoft Defender for similar indicators across the environment.
-Document findings and update detection rules where appropriate.
-
-**11. Attachments / Evidence**
-
-Microsoft Defender Alert: Screenshot of the "Anomaly detected in ASEP registry" alert.
-Registry Information: Evidence of the OneDrive startup registry entry under HKEY_CURRENT_USER.
-Suspicious Executable: File C:\Windows\svchost.com.
-Additional Executable: File C:\Windows\Temp\3582-490\FINDVO-1.EXE.
-Malware Classification: Microsoft Defender detection identifying svchost.com as RansomWin32/BigHead!MTB.
-VirusTotal Results: Detection ratio of 66/68 for svchost.com.
-Process Tree: Evidence showing activity involving services.exe, WindowsAzureGuestAgent.exe, cmd.exe, CustomScriptHandler.exe, svchost.com, and FINDVO-1.EXE.
-File Hashes: SHA1 and SHA256 values pending collection.
-Windows Event Logs: Security, PowerShell, Microsoft Defender, and Sysmon logs pending collection.
-Azure Logs: Azure Guest Agent and Custom Script Extension deployment logs pending review.
-12. Report Status
-
-Status: Escalated – Open
-
-The incident should be escalated to the Incident Response team for immediate containment and further forensic investigation.
-
-The incident must remain open until:
-
-The suspicious activity has been contained.
-Malicious files have been investigated and addressed.
-Unauthorized persistence mechanisms have been removed.
-The initial access mechanism has been investigated.
-The endpoint has been verified as clean.
-The possibility of additional compromised endpoints has been assessed.
-
-**Final SOC Assessment**
-
-Based on the available evidence, this incident should be treated as a suspected malware compromise involving potential registry-based persistence and ransomware-related activity.
-
-The most significant indicator is the detection of svchost.com, which Microsoft Defender classified as RansomWin32/BigHead!MTB and which had a VirusTotal detection ratio of 66/68.
-
-The combination of suspicious executable activity, potential registry persistence, and SYSTEM-level execution warrants immediate escalation and containment.
-
-Final Recommendation: Escalate the incident to the Incident Response team, isolate the affected endpoint, preserve forensic evidence, and investigate the potential ransomware infection before restoring normal operations.
-
-
-Prepared by: **Gatien Kamba** – Training Simulation
-
-Investigation Platform: Microsoft Defender for Endpoint
-
-Report Classification: Simulated Security Incident Documentation – Educational Use
-
-##**Simulation Disclaimer**
-
-This investigation was conducted as part of a cybersecurity training exercise through an online school/community lab.
-
-The report preserves the original investigation findings and technical observations from the simulated scenario. It does not represent an actual security incident at an employer, client, or real-world organization.
+*Source: [Gatien Kamba’s original incident report](https://github.com/gatienkg/SOC-Lab-Incident-1375-BigHead-Ransomware/blob/main/Reports/incident-report.md). This draft documents a training simulation, not an actual organizational incident.*
